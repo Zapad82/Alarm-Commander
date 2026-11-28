@@ -56,8 +56,16 @@ class SafetyAndPowerAuditor(private val context: Context) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val isEcoRecommended = batteryPct <= 20 && !isCharging
 
-        val sunriseCheck = WebhookSecurityValidator.validateWebhookUrl(settings.sunriseWebhookUrl)
-        val overdueCheck = WebhookSecurityValidator.validateWebhookUrl(settings.escalationWebhookUrl)
+        val sunriseCheck = if (settings.sunriseWebhookUrl.isBlank()) {
+            com.example.backup.WebhookValidationResult(true, "Не задан (отключён)")
+        } else {
+            WebhookSecurityValidator.validateWebhookUrl(settings.sunriseWebhookUrl)
+        }
+        val overdueCheck = if (settings.escalationWebhookUrl.isBlank()) {
+            com.example.backup.WebhookValidationResult(true, "Не задан (отключён)")
+        } else {
+            WebhookSecurityValidator.validateWebhookUrl(settings.escalationWebhookUrl)
+        }
         val webhooksSafe = sunriseCheck.isAllowed && overdueCheck.isAllowed
 
         val checks = listOf(
@@ -99,18 +107,18 @@ class SafetyAndPowerAuditor(private val context: Context) {
             AuditCheckItem(
                 id = "WEBHOOK_NETWORK_SECURITY",
                 category = "SECURITY",
-                titleRu = "Защита Webhook от утечек в открытый HTTP",
-                titleEn = "Webhook Cleartext HTTP Leak Protection",
+                titleRu = "Сетевая защита Webhook и шифрование токена",
+                titleEn = "Webhook Network Security & Token Encryption",
                 passed = webhooksSafe,
                 detailsRu = if (webhooksSafe) {
-                    "URL проверены: разрешены только HTTPS или приватные локальные сети RFC-1918 (192.168.x.x / 10.x.x.x / .local). JSON экранируется."
+                    "URL соответствуют network_security_config (HTTPS, *.local/*.lan с защитой от DNS-ребайндинга или белый список LAN IP). Редиректы отключены, Bearer-токен шифруется в Android Keystore."
                 } else {
-                    "Внимание: один из URL использует незашифрованный HTTP во внешней сети (${sunriseCheck.reasonRu} / ${overdueCheck.reasonRu})."
+                    "Внимание: один из URL отклоняется политикой безопасности (${sunriseCheck.reasonRu} / ${overdueCheck.reasonRu})."
                 },
                 detailsEn = if (webhooksSafe) {
-                    "URLs verified: only HTTPS or private RFC-1918 LAN (192.168.x.x / 10.x.x.x / .local) allowed. JSON payload is escaped."
+                    "URLs match network_security_config (HTTPS, DNS-rebinding-guarded *.local/*.lan, or whitelisted LAN IPs). Redirects are disabled and Bearer tokens are encrypted in Android Keystore."
                 } else {
-                    "Warning: one of the URLs uses unencrypted HTTP over public network."
+                    "Warning: one of the URLs is rejected by the network security policy."
                 }
             ),
             AuditCheckItem(

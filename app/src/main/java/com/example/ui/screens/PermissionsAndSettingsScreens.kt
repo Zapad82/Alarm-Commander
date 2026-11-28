@@ -46,6 +46,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -54,6 +56,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,6 +77,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
@@ -525,6 +530,7 @@ fun SettingsScreen(
     var sunriseUrl by remember(settings.sunriseWebhookUrl) { mutableStateOf(settings.sunriseWebhookUrl) }
     var escalationUrl by remember(settings.escalationWebhookUrl) { mutableStateOf(settings.escalationWebhookUrl) }
     var webhookAuthToken by remember(settings.webhookAuthToken) { mutableStateOf(settings.webhookAuthToken) }
+    var isWebhookTokenVisible by remember { mutableStateOf(false) }
     var contactName by remember(settings.backupContactName, s.isEnglish) {
         mutableStateOf(settings.backupContactName.localizeRuntimeText(s.isEnglish))
     }
@@ -559,7 +565,7 @@ fun SettingsScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            previewAudioController.stopAll()
+            previewAudioController.release()
         }
     }
 
@@ -1063,7 +1069,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    if (githubReleaseState.apkDownloadUrl.isNotBlank()) {
+                    if (githubReleaseState.isUpdateAvailable && githubReleaseState.apkDownloadUrl.isNotBlank()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = {
@@ -1301,6 +1307,27 @@ fun SettingsScreen(
                                     "Оставьте пустым, если не требуется"
                                 }
                             )
+                        },
+                        visualTransformation = if (isWebhookTokenVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { isWebhookTokenVisible = !isWebhookTokenVisible }) {
+                                Icon(
+                                    imageVector = if (isWebhookTokenVisible) {
+                                        Icons.Default.VisibilityOff
+                                    } else {
+                                        Icons.Default.Visibility
+                                    },
+                                    contentDescription = if (s.isEnglish) {
+                                        if (isWebhookTokenVisible) "Hide token" else "Show token"
+                                    } else {
+                                        if (isWebhookTokenVisible) "Скрыть токен" else "Показать токен"
+                                    }
+                                )
+                            }
                         },
                         singleLine = true,
                         modifier = Modifier

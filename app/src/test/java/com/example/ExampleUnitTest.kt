@@ -158,6 +158,13 @@ class ExampleUnitTest {
             "my-secret-token-123",
             com.example.backup.SmartHomeWebhookChannel.normalizeBearerToken("  Bearer my-secret-token-123 \r\n ")
         )
+        assertEquals("", com.example.settings.WebhookTokenCrypto.encryptForStorage("   "))
+        assertEquals("", com.example.settings.WebhookTokenCrypto.decryptFromStorage(""))
+        assertEquals("", com.example.settings.WebhookTokenCrypto.decryptFromStorage("ENCv1:corrupted_payload"))
+        assertEquals(
+            "legacy-plain-token",
+            com.example.settings.WebhookTokenCrypto.decryptFromStorage("legacy-plain-token")
+        )
 
         val payload = BackupPayload(
             alarmId = 5L,

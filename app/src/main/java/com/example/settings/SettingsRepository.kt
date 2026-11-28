@@ -37,7 +37,12 @@ object WebhookTokenCrypto {
 
     private fun getOrCreateSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-        val existing = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+        val existing = runCatching {
+            keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+        }.getOrElse {
+            runCatching { keyStore.deleteEntry(KEY_ALIAS) }
+            null
+        }
         if (existing != null) return existing.secretKey
 
         val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)

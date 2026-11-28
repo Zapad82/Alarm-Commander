@@ -101,6 +101,8 @@ class AlarmService : Service() {
     private var activeAlarmIdInMemory: Long = -1L
     @Volatile
     private var activeSessionStartMs: Long = 0L
+    @Volatile
+    private var cachedGlobalCustomRingtoneUri: String = ""
 
     /**
      * Приёмник включения и разблокировки экрана во время активной тревоги:
@@ -339,6 +341,7 @@ class AlarmService : Service() {
         isWatchdogRevive: Boolean = false
     ) {
         val savedSettings = settingsRepository.getSnapshot()
+        cachedGlobalCustomRingtoneUri = savedSettings.customRingtoneUri
         val alarm = (if (alarmId > 0L) repository.getAlarmById(alarmId) else null)
             ?: AlarmEntity(
                 id = 999L,
@@ -539,8 +542,7 @@ class AlarmService : Service() {
                         // Временно приглушаем динамик и вибро, пока активен микрофон распознавания речи
                         audioController.stopAll()
                     } else {
-                        val settingsSnap = settingsRepository.getSnapshot()
-                        val effectiveUri = alarm.customRingtoneUri.ifBlank { settingsSnap.customRingtoneUri }
+                        val effectiveUri = alarm.customRingtoneUri.ifBlank { cachedGlobalCustomRingtoneUri }
                         audioController.startOrUpdate(
                             stage = snap.stage,
                             volumePercent = snap.volumePercent,
@@ -929,15 +931,16 @@ class AlarmService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (isSunrise) {
-            "Рассвет T−15 • ${alarm.label}"
-        } else {
-            "БОЕВАЯ ТРЕВОГА (ЭТАП $stage/4) • ${alarm.label}"
+        val isAntiReturn = _activeUiState.value.isAntiReturnPromptActive
+        val title = when {
+            isAntiReturn -> "КОНТРОЛЬ ПРОБУЖДЕНИЯ • ${alarm.label}"
+            isSunrise -> "Рассвет T−15 • ${alarm.label}"
+            else -> "БОЕВАЯ ТРЕВОГА (ЭТАП $stage/4) • ${alarm.label}"
         }
-        val body = if (isSunrise) {
-            "Мягкая подготовка к пробуждению • Нажмите, чтобы открыть"
-        } else {
-            "Нажмите сюда, чтобы открыть окно будильника и пройти миссию (${alarm.missionChainCsv}) • Громкость $volumePercent%"
+        val body = when {
+            isAntiReturn -> "Подтвердите, что не уснули снова! Нажмите, чтобы открыть окно проверки."
+            isSunrise -> "Мягкая подготовка к пробуждению • Нажмите, чтобы открыть"
+            else -> "Нажмите сюда, чтобы открыть окно будильника и пройти миссию (${alarm.missionChainCsv}) • Громкость $volumePercent%"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID_ALARM)
@@ -1155,7 +1158,7 @@ class AlarmService : Service() {
         instance = null
         tickerJob?.cancel()
         antiReturnCountdownJob?.cancel()
-        audioController.stopAll()
+        audioController.release()
         releaseWakeLock()
         serviceScope.cancel()
 

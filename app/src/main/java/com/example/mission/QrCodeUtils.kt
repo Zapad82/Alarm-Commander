@@ -67,14 +67,17 @@ class ZxingQrCodeAnalyzer(
 
             val width = image.width
             val height = image.height
+            val rowStride = plane.rowStride.coerceAtLeast(width)
+            val availableRows = (bytes.size / rowStride).coerceAtLeast(1)
+            val safeHeight = height.coerceAtMost(availableRows)
             val source = PlanarYUVLuminanceSource(
                 bytes,
-                width,
-                height,
+                rowStride,
+                availableRows,
                 0,
                 0,
-                width,
-                height,
+                width.coerceAtMost(rowStride),
+                safeHeight,
                 false
             )
             val bitmap = BinaryBitmap(HybridBinarizer(source))

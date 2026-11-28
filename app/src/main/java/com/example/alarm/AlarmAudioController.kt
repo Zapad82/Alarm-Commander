@@ -617,4 +617,9 @@ class AlarmAudioController(private val context: Context) {
             wasVibrating = false
         }
     }
+
+    fun release() {
+        stopAll()
+        runCatching { scope.coroutineContext[Job]?.cancel() }
+    }
 }
